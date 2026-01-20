@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import { Search, MapPin, Bell, User, Moon } from 'lucide-react';
-import { fetchWeather, fetchForecast } from './api/weather';
+import { fetchCoordinates, fetchWeather, getWeatherDescription, getWeatherIcon } from './api/weather';
 import CurrentWeather from './components/CurrentWeather';
 import ForecastList from './components/ForecastList';
 import RainChart from './components/RainChart';
@@ -9,7 +9,6 @@ import RainChart from './components/RainChart';
 function App() {
   const [city, setCity] = useState('');
   const [weatherData, setWeatherData] = useState(null);
-  const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -17,16 +16,36 @@ function App() {
     if (!city) return;
     setLoading(true);
     setError(null);
-    setWeatherData(null);
 
-    const data = await fetchWeather(city);
-    if (data) {
-      setWeatherData(data);
-      // Fetch forecast using the coordinates from weather data
-      const forecast = await fetchForecast(data.coord.lat, data.coord.lon);
-      setForecastData(forecast);
-    } else {
+    // 1. Get Coordinates
+    const coords = await fetchCoordinates(city);
+    if (!coords) {
       setError('City not found');
+      setLoading(false);
+      return;
+    }
+
+    // 2. Get Weather
+    const data = await fetchWeather(coords.latitude, coords.longitude);
+    if (data) {
+      // Structure data for our components
+      setWeatherData({
+        current: {
+          temp: data.current.temperature_2m,
+          humidity: data.current.relative_humidity_2m,
+          wind: data.current.wind_speed_10m,
+          feels_like: data.current.apparent_temperature,
+          description: getWeatherDescription(data.current.weather_code),
+          icon: getWeatherIcon(data.current.weather_code, data.current.is_day)
+        },
+        daily: data.daily, // contains arrays: time[], temperature_2m_max[], etc.
+        location: {
+          name: coords.name,
+          country: coords.country
+        }
+      });
+    } else {
+      setError('Could not fetch weather data');
     }
     setLoading(false);
   };
@@ -47,7 +66,7 @@ function App() {
       <header className="header">
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <div className="icon-btn"><MapPin size={20} /></div>
-          <span>{weatherData ? `${weatherData.name}, ${weatherData.sys.country}` : 'Weather App'}</span>
+          <span>{weatherData ? `${weatherData.location.name}, ${weatherData.location.country}` : 'Weather App'}</span>
         </div>
 
         <div className="search-bar">
@@ -88,11 +107,11 @@ function App() {
         ) : error ? (
           <div className="card main-weather" style={{ color: 'red' }}><h3>{error}</h3></div>
         ) : (
-          <CurrentWeather data={weatherData} />
+          <CurrentWeather data={weatherData ? weatherData.current : null} />
         )}
 
         {/* Middle Col: Forecast Strip */}
-        <ForecastList data={forecastData} />
+        <ForecastList daily={weatherData ? weatherData.daily : null} />
 
         {/* Right Col: Rain Chart */}
         <RainChart />

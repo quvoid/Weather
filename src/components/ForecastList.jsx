@@ -1,17 +1,22 @@
 import React from 'react';
+import { getWeatherIcon } from '../api/weather';
 
-const ForecastList = ({ data }) => {
-    if (!data) return <div className="card forecast-strip"><p>No forecast data</p></div>;
+const ForecastList = ({ daily }) => {
+    if (!daily) return <div className="card forecast-strip"><p>No forecast data</p></div>;
 
-    // Filter to get one reading per day (e.g., noon)
-    const dailyData = data.list.filter((reading) => reading.dt_txt.includes("12:00:00"));
+    // Open-Meteo daily object has arrays: time[], weather_code[], temperature_2m_max[]
+    // We will map over the first 6 days
+    const days = daily.time.slice(0, 6);
 
     return (
         <div className="card forecast-strip" style={{ flexDirection: 'row', gap: '1rem', overflowX: 'auto' }}>
-            {dailyData.map((day, index) => {
-                const date = new Date(day.dt * 1000);
+            {days.map((time, index) => {
+                const date = new Date(time);
                 const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-                const iconUrl = `https://openweathermap.org/img/wn/${day.weather[0].icon}.png`;
+                const maxTemp = Math.round(daily.temperature_2m_max[index]);
+                const code = daily.weather_code[index];
+                const iconCode = getWeatherIcon(code, 1);
+                const iconUrl = `https://openweathermap.org/img/wn/${iconCode}.png`;
 
                 return (
                     <div key={index} style={{
@@ -25,7 +30,7 @@ const ForecastList = ({ data }) => {
                     }}>
                         <span style={{ fontSize: '0.9rem', color: '#ccc' }}>{dayName}</span>
                         <img src={iconUrl} alt="icon" style={{ width: '40px' }} />
-                        <span style={{ fontWeight: 'bold' }}>{Math.round(day.main.temp)}°</span>
+                        <span style={{ fontWeight: 'bold' }}>{maxTemp}°</span>
                     </div>
                 );
             })}
